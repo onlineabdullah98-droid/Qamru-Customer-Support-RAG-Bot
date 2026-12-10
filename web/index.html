@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qamru Support</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --brand: #0f766e;
+    --brand-dark: #115e59;
+    --bg: #f4f6f5;
+    --card: #ffffff;
+    --text: #1f2933;
+    --muted: #6b7280;
+    --line: #e3e7e5;
+    --user: #0f766e;
+    --bot: #f1f5f4;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Noto Sans", "Noto Naskh Arabic", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 16px;
+  }
+  .chat {
+    width: 100%;
+    max-width: 440px;
+    height: min(720px, calc(100vh - 32px));
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 8px 30px rgba(15, 118, 110, 0.08);
+  }
+  header {
+    background: var(--brand);
+    color: #fff;
+    padding: 14px 18px;
+  }
+  header h1 { margin: 0; font-size: 17px; font-weight: 600; }
+  header p { margin: 2px 0 0; font-size: 12.5px; opacity: 0.85; }
+  #messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .msg {
+    max-width: 85%;
+    padding: 9px 13px;
+    border-radius: 14px;
+    font-size: 14.5px;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .msg.user { align-self: flex-end; background: var(--user); color: #fff; border-bottom-right-radius: 4px; }
+  .msg.bot { align-self: flex-start; background: var(--bot); border-bottom-left-radius: 4px; }
+  .msg.error { align-self: flex-start; background: #fdecec; color: #8a1c1c; }
+  .msg a { color: inherit; font-weight: 600; }
+  .extras { margin-top: 8px; font-size: 12.5px; color: var(--muted); white-space: normal; }
+  .extras ul { margin: 4px 0 0; padding-left: 18px; }
+  .ticket {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #fff4d6;
+    color: #7a5200;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  details { margin-top: 6px; }
+  summary { cursor: pointer; }
+  details ol { margin: 4px 0 0; padding-left: 18px; font-family: Consolas, monospace; font-size: 11.5px; }
+  .typing { display: inline-flex; gap: 4px; }
+  .typing span {
+    width: 7px; height: 7px; border-radius: 50%; background: var(--muted);
+    animation: blink 1.2s infinite ease-in-out;
+  }
+  .typing span:nth-child(2) { animation-delay: 0.2s; }
+  .typing span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes blink { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
+  #suggestions { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 10px; }
+  #suggestions[hidden] { display: none; }
+  #suggestions button {
+    border: 1px solid var(--line);
+    background: #fff;
+    color: var(--brand-dark);
+    border-radius: 999px;
+    padding: 5px 11px;
+    font-size: 12.5px;
+    cursor: pointer;
+  }
+  #suggestions button:hover { border-color: var(--brand); }
+  form { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
+  #input {
+    flex: 1;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font: inherit;
+    font-size: 14.5px;
+    outline: none;
+  }
+  #input:focus { border-color: var(--brand); }
+  #send {
+    border: 0;
+    background: var(--brand);
+    color: #fff;
+    border-radius: 10px;
+    padding: 0 16px;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  #send:disabled { opacity: 0.5; cursor: default; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<main class="chat">
+  <header>
+    <h1>Qamru Support</h1>
+    <p>Ask in English, اردو or Roman Urdu</p>
+  </header>
+
+  <div id="messages" aria-live="polite"></div>
+
+  <div id="suggestions">
+    <button type="button">COD pe kitni fees lagti hai?</button>
+    <button type="button">How do returns work?</button>
+    <button type="button">Mera order kahan hai?</button>
+    <button type="button">I want to talk to a human</button>
+  </div>
+
+  <form id="form">
+    <label for="input" class="sr-only">Your message</label>
+    <input id="input" autocomplete="off" maxlength="2000" placeholder="Type your question..." dir="auto">
+    <button id="send" type="submit">Send</button>
+  </form>
+</main>
+
+<script>
+  // When this page is embedded on another site, set window.QAMRU_API_URL to the API's full /chat address.
+  const API_URL = window.QAMRU_API_URL || "/chat";
+  const messages = document.getElementById("messages");
+  const form = document.getElementById("form");
+  const input = document.getElementById("input");
+  const send = document.getElementById("send");
+
+  // The session id lets the agent remember this conversation. sessionStorage lasts until the tab closes.
+  function loadSessionId() {
+    try { return sessionStorage.getItem("qamru_session_id"); } catch { return null; }
+  }
+  function saveSessionId(id) {
+    try { sessionStorage.setItem("qamru_session_id", id); } catch { /* storage blocked: memory still works until reload */ }
+  }
+  let sessionId = loadSessionId();
+
+  // Turn plain text into safe HTML: escape everything, then make https links clickable.
+  function linkify(text) {
+    const escaped = text.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    return escaped.replace(/https:\/\/[^\s<]+/g, url => {
+      const label = url.startsWith("https://wa.me/") ? "Chat on WhatsApp" : url;
+      return `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+    });
+  }
+
+  function addMessage(role, text) {
+    const div = document.createElement("div");
+    div.className = `msg ${role}`;
+    div.dir = "auto";  // right-to-left for Urdu, left-to-right for English
+    div.innerHTML = linkify(text);
+    messages.appendChild(div);
+    messages.scrollTop = messages.scrollHeight;
+    return div;
+  }
+
+  function addExtras(bubble, data) {
+    const extras = document.createElement("div");
+    extras.className = "extras";
+    extras.dir = "ltr";
+    let html = "";
+    if (data.sources.length) {
+      html += "Sources:<ul>" + data.sources.map(s =>
+        `<li><a href="${encodeURI(s.url)}" target="_blank" rel="noopener noreferrer">${linkify(s.title)}</a></li>`).join("") + "</ul>";
+    }
+    if (data.ticket) html += `<span class="ticket">Ticket ${linkify(data.ticket)}</span>`;
+    if (data.path.length) {
+      html += "<details><summary>How I answered</summary><ol>" + data.path.map(step => `<li>${linkify(step)}</li>`).join("") + "</ol></details>";
+    }
+    extras.innerHTML = html;
+    bubble.appendChild(extras);
+    messages.scrollTop = messages.scrollHeight;
+  }
+
+  async function ask(text) {
+    addMessage("user", text);
+    document.getElementById("suggestions").hidden = true;
+    send.disabled = true;
+    const typing = addMessage("bot", "");
+    typing.innerHTML = '<span class="typing"><span></span><span></span><span></span></span>';
+
+    try {
+      const response = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: text, session_id: sessionId }),
+      });
+      const data = await response.json();
+      typing.remove();
+      if (!response.ok) {
+        const detail = typeof data.detail === "string" ? data.detail : "Something went wrong.";
+        addMessage("error", `Sorry, the assistant is not available right now. (${detail})`);
+        return;
+      }
+      sessionId = data.session_id;
+      saveSessionId(sessionId);
+      addExtras(addMessage("bot", data.answer), data);
+    } catch (error) {
+      typing.remove();
+      addMessage("error", "Could not reach the server. Please check your connection and try again.");
+    } finally {
+      send.disabled = false;
+      input.focus();
+    }
+  }
+
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    const text = input.value.trim();
+    if (!text || send.disabled) return;
+    input.value = "";
+    ask(text);
+  });
+
+  document.querySelectorAll("#suggestions button").forEach(button =>
+    button.addEventListener("click", () => { if (!send.disabled) ask(button.textContent); }));
+
+  addMessage("bot", "Assalam o Alaikum! I'm Qamru's support assistant. How can I help you today?");
+  input.focus();
+</script>
+</body>
+</html>
