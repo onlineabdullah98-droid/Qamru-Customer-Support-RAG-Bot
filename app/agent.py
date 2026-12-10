@@ -83,7 +83,7 @@ ROUTER_PROMPT = """You route messages for the customer support assistant of Qamr
 
 Classify the customer's LATEST message. Use the earlier conversation only for context.
 - policy_question: asks how something at Qamru works: delivery, payments, cash on delivery, returns, refunds, disputes, vendors, selling, services, travel, accounts, fees.
-- order_status: wants to know where their order is, or is sending an order ID after being asked for one.
+- order_status: wants to know where their own order is, or is sending an order ID after being asked for one. Asking HOW tracking works in general ("how do I track an order?") is policy_question.
 - human_request: asks for a human or wants to complain, or reports their own problem that needs action (damaged or wrong item, payment problem). Asking how a policy works is policy_question, not human_request.
 - greeting: hello, thanks, bye or small talk without a question.
 - out_of_scope: anything not about Qamru (cricket, homework, news, coding help, and so on).

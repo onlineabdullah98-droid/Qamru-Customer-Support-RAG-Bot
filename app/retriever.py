@@ -19,6 +19,7 @@ class RetrievedChunk:
     title: str
     section: str
     source: str
+    file: str  # the doc file it came from, e.g. "returns-refunds.md"
     score: float  # cosine similarity: closer to 1.0 means closer in meaning
 
 
@@ -35,6 +36,7 @@ def search(question: str, top_k: int = DEFAULT_TOP_K) -> list[RetrievedChunk]:
             title=meta["title"],
             section=meta["section"],
             source=meta["source"],
+            file=meta["file"],
             score=round(1 - distance, 3),  # Chroma gives cosine distance = 1 - similarity
         )
         for text, meta, distance in zip(result["documents"][0], result["metadatas"][0], result["distances"][0])

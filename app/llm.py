@@ -23,14 +23,16 @@ def get_client() -> anthropic.Anthropic:
     return anthropic.Anthropic(api_key=api_key)
 
 
-def ask_for_json(system: str, prompt: str, output_model: type[ModelT], max_tokens: int = 2048) -> ModelT | None:
+def ask_for_json(
+    system: str, prompt: str, output_model: type[ModelT], max_tokens: int = 2048, model: str | None = None
+) -> ModelT | None:
     """Ask Claude for a reply shaped like output_model (structured outputs enforce the shape).
 
     Returns None if Claude declines or gets cut off, so callers can fall back safely.
     """
     try:
         response = get_client().messages.parse(
-            model=get_settings().anthropic_model,
+            model=model or get_settings().anthropic_model,
             max_tokens=max_tokens,  # Claude may think before answering, and thinking tokens count here too
             system=system,
             messages=[{"role": "user", "content": prompt}],
