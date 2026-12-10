@@ -1,0 +1,19 @@
+# Secrets: never commit these
+.env
+
+# Virtual environment
+.venv/
+
+# Python cache files
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Runtime data (vector database, tickets database) - rebuilt locally, never committed
+storage/
+
+# Editor and OS files
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
