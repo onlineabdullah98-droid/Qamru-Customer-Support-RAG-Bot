@@ -1,0 +1,8 @@
+# Keep secrets, local environments and generated data out of the Docker build.
+.env
+.venv
+storage
+.git
+.pytest_cache
+**/__pycache__
+eval/report.md

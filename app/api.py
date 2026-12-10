@@ -5,10 +5,13 @@ Then open http://127.0.0.1:8000 for the chat page, or http://127.0.0.1:8000/docs
 """
 
 import logging
+import threading
+import time
 import uuid
+from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
@@ -22,6 +25,24 @@ from app.vector_store import KnowledgeBaseError, get_collection
 logging.basicConfig(format="%(asctime)s [%(name)s] %(message)s", datefmt="%H:%M:%S", level=logging.WARNING)
 logging.getLogger("qamru").setLevel(logging.INFO)  # show the agent's steps in the server console
 log = logging.getLogger("qamru.api")
+
+# Each message costs Claude API money, so one visitor (IP address) gets at most
+# RATE_LIMIT_MESSAGES messages per RATE_LIMIT_WINDOW_SECONDS.
+RATE_LIMIT_MESSAGES = 20
+RATE_LIMIT_WINDOW_SECONDS = 600
+_recent_messages: dict[str, deque] = defaultdict(deque)
+_rate_limit_lock = threading.Lock()  # requests run in several threads at once
+
+
+def check_rate_limit(client_ip: str) -> None:
+    now = time.monotonic()
+    with _rate_limit_lock:
+        times = _recent_messages[client_ip]
+        while times and now - times[0] > RATE_LIMIT_WINDOW_SECONDS:
+            times.popleft()
+        if len(times) >= RATE_LIMIT_MESSAGES:
+            raise HTTPException(status_code=429, detail="Too many messages. Please wait a few minutes and try again.")
+        times.append(now)
 
 
 @asynccontextmanager
@@ -63,12 +84,13 @@ class ChatResponse(BaseModel):
 
 
 @app.post("/chat", response_model=ChatResponse)
-def chat_endpoint(request: ChatRequest) -> ChatResponse:
+def chat_endpoint(body: ChatRequest, request: Request) -> ChatResponse:
     # A plain "def" (not "async def"): FastAPI runs it in a worker thread, because the agent blocks while it works.
-    message = request.message.strip()
+    message = body.message.strip()
     if not message:
         raise HTTPException(status_code=422, detail="The message is empty.")
-    session_id = request.session_id or uuid.uuid4().hex
+    check_rate_limit(request.client.host if request.client else "unknown")
+    session_id = body.session_id or uuid.uuid4().hex
     try:
         reply = chat(message, session_id)
     except (LLMError, KnowledgeBaseError) as error:

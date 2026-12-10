@@ -1,0 +1,21 @@
+# Render Blueprint: Dashboard > New > Blueprint > pick this repo.
+services:
+  - type: web
+    name: qamru-support-agent
+    runtime: docker
+    # The app needs about 1.2 GB of memory (PyTorch + the embedding model),
+    # so the 512 MB plans (free, 0.5c-512mb) run out of memory. 1c-2g has 2 GB.
+    plan: 1c-2g
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: ANTHROPIC_API_KEY
+        sync: false  # Render asks for it in the Dashboard; never commit secrets
+      - key: SUPPORT_WHATSAPP
+        sync: false
+      - key: ANTHROPIC_MODEL
+        value: claude-haiku-5-5
+      - key: ALLOWED_ORIGINS
+        value: https://qamru.com,https://www.qamru.com
